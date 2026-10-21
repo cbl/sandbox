@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Installs the latest sandbox release:
-#   curl -fsSL https://raw.githubusercontent.com/OWNER/sandbox/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/cbl/sandbox/main/install.sh | bash
 # Into ~/.local/bin, or SANDBOX_INSTALL_DIR. SANDBOX_VERSION picks a release,
 # such as v0.1.0. The download is checked against the release's checksum.
 set -euo pipefail
 
-REPO="OWNER/sandbox"
+REPO="cbl/sandbox"
 DIR="${SANDBOX_INSTALL_DIR:-$HOME/.local/bin}"
 VERSION="${SANDBOX_VERSION:-latest}"
 
