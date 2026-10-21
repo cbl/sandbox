@@ -12,9 +12,7 @@ VERSION="${SANDBOX_VERSION:-latest}"
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) target="x86_64-unknown-linux-musl" ;;
   Linux-aarch64 | Linux-arm64) target="aarch64-unknown-linux-musl" ;;
-  Darwin-arm64) target="aarch64-apple-darwin" ;;
-  Darwin-x86_64) target="x86_64-apple-darwin" ;;
-  *) echo "no sandbox build for $(uname -s) $(uname -m)" >&2; exit 1 ;;
+  *) echo "no sandbox build for $(uname -s) $(uname -m); try cargo install --git https://github.com/cbl/sandbox" >&2; exit 1 ;;
 esac
 
 if [ "$VERSION" = latest ]; then

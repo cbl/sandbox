@@ -8,7 +8,7 @@ Runs Claude Code in a container on your project: it sees only the folders you li
 curl -fsSL https://raw.githubusercontent.com/cbl/sandbox/main/install.sh | bash
 ```
 
-This puts `sandbox` in `~/.local/bin`, checked against the release's checksum. For Linux (x86_64, arm64) and macOS (Apple silicon, Intel). From source instead: `cargo install --git https://github.com/cbl/sandbox`.
+This puts `sandbox` in `~/.local/bin`, checked against the release's checksum. Builds are for Linux (x86_64, arm64). Elsewhere, or from source: `cargo install --git https://github.com/cbl/sandbox`.
 
 You need:
 
