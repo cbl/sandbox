@@ -93,7 +93,22 @@ impl Launch {
         let (uid, gid) = self.owner;
         match self.engine {
             Engine::Docker => flags(&mut args, &["--user", &format!("{uid}:{gid}")]),
-            Engine::RootlessDocker => flags(&mut args, &["--user", "0:0"]),
+            // Only the container's root is the host user. These let it write
+            // what the image and the volumes hold; in the user namespace they
+            // grant nothing the host user lacks.
+            Engine::RootlessDocker => flags(
+                &mut args,
+                &[
+                    "--user",
+                    "0:0",
+                    "--cap-add",
+                    "CHOWN",
+                    "--cap-add",
+                    "DAC_OVERRIDE",
+                    "--cap-add",
+                    "FOWNER",
+                ],
+            ),
             Engine::Podman => flags(&mut args, &["--userns", "keep-id"]),
         }
         let volume = volume_name(&project.root);

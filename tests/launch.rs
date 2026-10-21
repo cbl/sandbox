@@ -112,11 +112,10 @@ fn runs_as_the_owner_without_privileges() {
     assert!(has_pair(&docker, "--user", "1000:1000"));
     assert!(has_pair(&docker, "--cap-drop", "ALL"));
     assert!(has_pair(&docker, "--memory", &(4u64 << 30).to_string()));
-    assert!(has_pair(
-        &args(&project, Engine::RootlessDocker),
-        "--user",
-        "0:0"
-    ));
+    let rootless = args(&project, Engine::RootlessDocker);
+    assert!(has_pair(&rootless, "--user", "0:0"));
+    assert!(has_pair(&rootless, "--cap-add", "DAC_OVERRIDE"));
+    assert!(!has_pair(&docker, "--cap-add", "DAC_OVERRIDE"));
     assert!(has_pair(
         &args(&project, Engine::Podman),
         "--userns",
