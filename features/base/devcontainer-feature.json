@@ -1,0 +1,11 @@
+{
+  "id": "base",
+  "version": "1.0.0",
+  "name": "Base",
+  "description": "What every container needs; always installed, first.",
+  "customizations": {
+    "sandbox": {
+      "commands": ["rg", "curl", "ps", "fuser"]
+    }
+  }
+}

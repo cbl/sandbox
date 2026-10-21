@@ -1,0 +1,11 @@
+{
+  "id": "utils",
+  "version": "1.0.0",
+  "name": "Command-line utilities",
+  "description": "Small tools that let you do more in one command.",
+  "customizations": {
+    "sandbox": {
+      "commands": ["ast-grep", "fd", "jq", "tree", "file", "patch", "sqlite3", "xz"]
+    }
+  }
+}

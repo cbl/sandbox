@@ -1,0 +1,9 @@
+{
+  "id": "claude",
+  "version": "1.0.0",
+  "name": "Claude Code",
+  "description": "The agent; always installed.",
+  "containerEnv": {
+    "DISABLE_AUTOUPDATER": "1"
+  }
+}

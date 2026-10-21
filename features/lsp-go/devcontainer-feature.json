@@ -1,0 +1,15 @@
+{
+  "id": "lsp-go",
+  "version": "1.0.0",
+  "name": "Go language server",
+  "description": "Reports a Go file's errors right after an agent edits it, with the image's own Go.",
+  "customizations": {
+    "sandbox": {
+      "lsp": {
+        "id": "go",
+        "command": ["gopls"],
+        "extensions": [".go"]
+      }
+    }
+  }
+}

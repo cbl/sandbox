@@ -1,0 +1,15 @@
+{
+  "id": "lsp-typescript",
+  "version": "1.0.0",
+  "name": "TypeScript language server",
+  "description": "Reports a TypeScript or JavaScript file's errors right after an agent edits it, from the project's own TypeScript.",
+  "customizations": {
+    "sandbox": {
+      "lsp": {
+        "id": "typescript",
+        "command": ["typescript-language-server", "--stdio"],
+        "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"]
+      }
+    }
+  }
+}

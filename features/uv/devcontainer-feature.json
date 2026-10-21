@@ -1,0 +1,16 @@
+{
+  "id": "uv",
+  "version": "1.0.0",
+  "name": "uv",
+  "description": "Python's package and project manager.",
+  "customizations": {
+    "sandbox": {
+      "commands": [
+        {
+          "name": "uv",
+          "note": "`uv sync`, `uv add <package>`, `uv run <command>`; never `pip install`, never activate the virtual environment by hand."
+        }
+      ]
+    }
+  }
+}

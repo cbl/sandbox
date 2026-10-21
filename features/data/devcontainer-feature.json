@@ -1,0 +1,24 @@
+{
+  "id": "data",
+  "version": "1.0.0",
+  "name": "Data analysis",
+  "description": "Polars, DuckDB, PyArrow and Matplotlib in a Python of their own, and the duckdb command for SQL straight on files.",
+  "containerEnv": {
+    "MPLBACKEND": "Agg",
+    "MPLCONFIGDIR": "/tmp/matplotlib"
+  },
+  "customizations": {
+    "sandbox": {
+      "commands": [
+        {
+          "name": "analysis-python",
+          "note": "Python 3.13 with polars 1.x, duckdb, pyarrow and matplotlib; not the project's python. Polars: `group_by`, not `groupby`; `scan_csv` and `scan_parquet` for large files. Save charts with `plt.savefig`."
+        },
+        {
+          "name": "duckdb",
+          "note": "SQL straight on CSV, Parquet and JSON files: `duckdb -c \"SUMMARIZE 'data.csv'\"` describes every column at once."
+        }
+      ]
+    }
+  }
+}

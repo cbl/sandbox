@@ -1,0 +1,15 @@
+{
+  "id": "lsp-python",
+  "version": "1.0.0",
+  "name": "Python language server",
+  "description": "Reports a Python file's errors right after an agent edits it, against the project's own installed packages.",
+  "customizations": {
+    "sandbox": {
+      "lsp": {
+        "id": "python",
+        "command": ["basedpyright-langserver", "--stdio"],
+        "extensions": [".py", ".pyi"]
+      }
+    }
+  }
+}

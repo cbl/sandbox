@@ -1,0 +1,7 @@
+/target/
+
+# A key never enters the repository.
+.env
+.env.*
+
+DESIGN.md

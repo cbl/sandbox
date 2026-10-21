@@ -1,0 +1,26 @@
+{
+  "id": "rtk",
+  "version": "1.0.0",
+  "name": "rtk",
+  "description": "Shortens what an agent's commands print before it reads them: fewer tokens resent with every later request.",
+  "containerEnv": {
+    "RTK_TELEMETRY_DISABLED": "1"
+  },
+  "customizations": {
+    "sandbox": {
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "rtk hook claude"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

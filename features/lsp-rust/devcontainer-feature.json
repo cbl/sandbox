@@ -1,0 +1,15 @@
+{
+  "id": "lsp-rust",
+  "version": "1.0.0",
+  "name": "Rust language server",
+  "description": "Reports a Rust file's errors right after an agent edits it, with the project's own toolchain.",
+  "customizations": {
+    "sandbox": {
+      "lsp": {
+        "id": "rust",
+        "command": ["rust-analyzer"],
+        "extensions": [".rs"]
+      }
+    }
+  }
+}
