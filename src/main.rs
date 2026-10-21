@@ -24,6 +24,8 @@ enum Commands {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// Writes a starter `sandbox.toml` in this folder.
+    Init,
     /// Builds the project's image, unless it is built already.
     Build,
     /// Asks the model endpoint what it supports, with the key in `SANDBOX_API_KEY`.
@@ -68,12 +70,13 @@ fn main() -> anyhow::Result<ExitCode> {
         .map(PathBuf::from)
         .context("HOME is not set")?;
     let here = std::env::current_dir().context("cannot read the current folder")?;
-    // `api` works outside a project when given a url.
-    let project = Project::find(&here, &home);
+    let project = || Project::find(&here, &home);
     let command = match cli.command {
-        Some(Commands::Api { command }) => return api(command, project.ok().as_ref()),
+        Some(Commands::Init) => return init(&here, &home),
+        // `api` works outside a project when given a url.
+        Some(Commands::Api { command }) => return api(command, project().ok().as_ref()),
         Some(Commands::Build) => {
-            println!("{}", Image::new(&project?.container).ensure()?);
+            println!("{}", Image::new(&project()?.container).ensure()?);
             return Ok(ExitCode::SUCCESS);
         }
         Some(Commands::Claude { args }) => {
@@ -81,12 +84,25 @@ fn main() -> anyhow::Result<ExitCode> {
         }
         None => vec!["bash".to_owned()],
     };
-    let status = sandbox::run(&project?, cli.safe, command)?;
+    let status = sandbox::run(&project()?, cli.safe, command)?;
     // The container's own exit code, so scripts can rely on it.
     Ok(status
         .code()
         .and_then(|code| u8::try_from(code).ok())
         .map_or(ExitCode::FAILURE, ExitCode::from))
+}
+
+fn init(here: &std::path::Path, home: &std::path::Path) -> anyhow::Result<ExitCode> {
+    let path = here.join(sandbox::FILE_NAME);
+    if path.exists() {
+        bail!("{} exists already", path.display());
+    }
+    std::fs::write(&path, sandbox::STARTER)
+        .with_context(|| format!("cannot write {}", path.display()))?;
+    Project::find(here, home)?;
+    println!("wrote {}", path.display());
+    println!("next: add your folders as [[mount]], your endpoint as [api], then `sandbox claude`");
+    Ok(ExitCode::SUCCESS)
 }
 
 fn api(command: ApiCommand, project: Option<&Project>) -> anyhow::Result<ExitCode> {

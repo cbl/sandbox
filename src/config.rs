@@ -12,6 +12,9 @@ use crate::feature::Feature;
 use crate::image::HOME;
 
 /// The file that makes a folder a project.
+/// What `sandbox init` writes: a container, and the rest as examples.
+pub const STARTER: &str = include_str!("../templates/sandbox.toml");
+
 pub const FILE_NAME: &str = "sandbox.toml";
 
 /// Where a mount goes when `at` is not given: `/workspace/<folder name>`.

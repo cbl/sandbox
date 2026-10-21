@@ -1,0 +1,26 @@
+# What this project's container is. See the README for every key.
+
+# Each folder the agent may reach, relative to this file, at /workspace/<path>
+# unless `at` says otherwise.
+# [[mount]]
+# path = "app"
+#
+# [[mount]]
+# path = "conventions"
+# read-only = true
+
+[container]
+image = "python:3.12-slim-bookworm"   # any Debian or Ubuntu image
+features = ["uv", "utils", "rtk", "lsp-python"]
+memory = "4g"
+
+# The model endpoint; the key comes from SANDBOX_API_KEY in your shell.
+# `sandbox api models --url <url>` lists what it offers.
+# [api]
+# url = "https://api.example.de"
+# default = "model-id"
+#
+# [[model]]
+# id = "model-id"
+# label = "My model"
+# context = "128k"

@@ -248,3 +248,14 @@ fn refuses_a_context_that_is_not_a_number_of_tokens() {
     let config = format!("{CONTAINER}{}", API.replace("128k", "big"));
     assert!(Fixture::new(&config, &[]).problems()[0].contains("context"));
 }
+
+#[test]
+fn the_starter_file_is_a_valid_project() {
+    let home = TempDir::new().expect("a temporary folder");
+    let root = home.path().join("fresh");
+    fs::create_dir_all(&root).expect("a folder");
+    fs::write(root.join(FILE_NAME), sandbox::STARTER).expect("written");
+    let project = Project::find(&root, home.path()).expect("the starter parses");
+    assert!(project.mounts.is_empty());
+    assert!(project.api.is_none());
+}

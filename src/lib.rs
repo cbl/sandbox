@@ -14,7 +14,7 @@ mod probe;
 
 pub use config::{
     Access, Api, ConfigError, Container, ContainerPath, FILE_NAME, Memory, Model, Mount, Project,
-    Tokens,
+    STARTER, Tokens,
 };
 pub use engine::Engine;
 pub use feature::{Command, Feature, Lsp};
