@@ -188,7 +188,12 @@ impl Launch {
                     "FOWNER",
                 ],
             ),
-            Engine::Podman => flags(args, &["--userns", "keep-id"]),
+            // keep-id maps the host user to their own UID, but the image's
+            // `USER root` would still run the container as a sub-UID.
+            Engine::Podman => flags(
+                args,
+                &["--userns", "keep-id", "--user", &format!("{uid}:{gid}")],
+            ),
         }
     }
 
@@ -258,6 +263,11 @@ pub fn doctor(project: &Project) -> Result<ExitStatus, LaunchError> {
         DOCTOR.to_owned(),
         "doctor".to_owned(),
         format!("{engine:?}"),
+        Command::new("id")
+            .arg("-u")
+            .output()
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+            .unwrap_or_default(),
     ];
     for mount in &project.mounts {
         let fs = crate::disk::filesystem(&mount.host).unwrap_or_else(|| "unknown".to_owned());

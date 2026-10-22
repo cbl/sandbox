@@ -1,6 +1,7 @@
-# Run in the container by `sandbox doctor`. Arguments: the engine, then for
-# each mount its path, its access (rw or ro), and its filesystem on the host.
-engine=$1; shift
+# Run in the container by `sandbox doctor`. Arguments: the engine, the host
+# user's UID, then for each mount its path, its access (rw or ro), and its
+# filesystem on the host.
+engine=$1 host_uid=$2; shift 2
 echo "in the container:"
 echo "  id: $(id)"
 echo "  uid_map: $(tr -s ' ' < /proc/self/uid_map)"
@@ -23,6 +24,12 @@ while [ $# -ge 3 ]; do
 done
 [ -z "$failed" ] && { echo "every writable mount can be written"; exit 0; }
 echo "likely cause:"
+me=$(id -u)
+if [ "$engine" != RootlessDocker ] && [ "$me" != "$host_uid" ]; then
+  echo "  the container runs as UID $me, not as you ($host_uid), so it cannot write"
+  echo "  your files. This is a bug in sandbox for $engine; send this report."
+  exit 1
+fi
 for entry in $failed; do
   path=${entry%%:*}; rest=${entry#*:}; fs=${rest%%:*}; owner=${rest#*:}
   case "$fs" in

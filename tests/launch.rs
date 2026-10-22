@@ -123,11 +123,12 @@ fn runs_as_the_owner_without_privileges() {
     assert!(has_pair(&rootless, "--user", "0:0"));
     assert!(has_pair(&rootless, "--cap-add", "DAC_OVERRIDE"));
     assert!(!has_pair(&docker, "--cap-add", "DAC_OVERRIDE"));
-    assert!(has_pair(
-        &args(&project, Engine::Podman),
-        "--userns",
-        "keep-id"
-    ));
+    let podman = args(&project, Engine::Podman);
+    assert!(has_pair(&podman, "--userns", "keep-id"));
+    assert!(
+        has_pair(&podman, "--user", "1000:1000"),
+        "the image says USER root"
+    );
 }
 
 #[test]

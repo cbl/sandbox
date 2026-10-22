@@ -1,7 +1,8 @@
 use serde::Deserialize;
 
 /// The model endpoint and the models the agent may choose from. The key is
-/// never here: it comes from the environment, so the file can be shared.
+/// never here: it comes from the personal config or the environment, so a
+/// project's file can be shared.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Api {
     /// An Anthropic-compatible endpoint, such as `https://api.example.de`.
@@ -51,6 +52,41 @@ impl Api {
         self.context
     }
 
+    /// Starts sessions with `id` instead, one of the listed models.
+    ///
+    /// # Errors
+    ///
+    /// When `id` is not listed.
+    pub fn choose(&mut self, id: &str) -> Result<(), String> {
+        let Some(index) = self.models.iter().position(|model| model.id == id) else {
+            let listed: Vec<&str> = self.models.iter().map(|m| m.id.as_str()).collect();
+            return Err(format!(
+                "model `{id}` is not listed; listed: {}",
+                listed.join(", ")
+            ));
+        };
+        self.default = index;
+        Ok(())
+    }
+
+    /// From models already read: `default` among them.
+    pub(super) fn assemble(
+        url: String,
+        models: Vec<Model>,
+        default: &str,
+        fast: Option<String>,
+    ) -> Option<Self> {
+        let default = models.iter().position(|model| model.id == default)?;
+        let context = models.iter().map(|model| model.context).min()?;
+        Some(Self {
+            url,
+            models,
+            default,
+            fast,
+            context,
+        })
+    }
+
     /// The output limit a session assumes, the smallest any model sets.
     #[must_use]
     pub fn output(&self) -> Option<Tokens> {
@@ -97,10 +133,38 @@ pub(super) struct RawApi {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RawModel {
-    id: String,
+    pub(super) id: String,
+    /// Only in the personal config, which lists several.
+    pub(super) provider: Option<String>,
     label: Option<String>,
     context: String,
     output: Option<String>,
+}
+
+/// One `[[model]]`, or none when its numbers are wrong.
+pub(super) fn model(raw: RawModel, problems: &mut Vec<String>) -> Option<Model> {
+    let context = tokens(&raw.id, "context", &raw.context, problems);
+    let output = match raw.output.as_deref() {
+        Some(text) => tokens(&raw.id, "output", text, problems).map(Some),
+        None => Some(None),
+    };
+    let (context, output) = (context?, output?);
+    let label = raw.label.unwrap_or_else(|| raw.id.clone());
+    Some(Model {
+        id: raw.id,
+        label,
+        context,
+        output,
+    })
+}
+
+/// Whether `url` can be an endpoint's.
+pub(super) fn check_url(what: &str, url: &str, problems: &mut Vec<String>) {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        problems.push(format!(
+            "{what} `{url}` must start with https:// or http://"
+        ));
+    }
 }
 
 /// The `[api]` table and the `[[model]]` list; both or neither.
@@ -115,32 +179,22 @@ pub(super) fn resolve(
         }
         return None;
     };
-    if !(api.url.starts_with("https://") || api.url.starts_with("http://")) {
-        problems.push(format!(
-            "api.url `{}` must start with https:// or http://",
-            api.url
-        ));
-    }
+    check_url("api.url", &api.url, problems);
     let listed = !models.is_empty();
     let mut resolved: Vec<Model> = Vec::new();
-    for model in models {
-        if resolved.iter().any(|seen| seen.id == model.id) {
-            problems.push(format!("model `{}` is listed twice", model.id));
+    for raw in models {
+        if raw.provider.is_some() {
+            problems.push(format!(
+                "model `{}`: `provider` belongs in the personal config; a project has one [api]",
+                raw.id
+            ));
+        }
+        if resolved.iter().any(|seen| seen.id == raw.id) {
+            problems.push(format!("model `{}` is listed twice", raw.id));
             continue;
         }
-        let context = tokens(&model.id, "context", &model.context, problems);
-        let output = match model.output.as_deref() {
-            Some(text) => tokens(&model.id, "output", text, problems).map(Some),
-            None => Some(None),
-        };
-        if let (Some(context), Some(output)) = (context, output) {
-            let label = model.label.unwrap_or_else(|| model.id.clone());
-            resolved.push(Model {
-                id: model.id,
-                label,
-                context,
-                output,
-            });
+        if let Some(model) = model(raw, problems) {
+            resolved.push(model);
         }
     }
     if resolved.is_empty() {
@@ -149,22 +203,14 @@ pub(super) fn resolve(
         }
         return None;
     }
-    let Some(default) = resolved.iter().position(|model| model.id == api.default) else {
+    let api_default = api.default.clone();
+    let built = Api::assemble(api.url, resolved, &api.default, api.fast);
+    if built.is_none() {
         problems.push(format!(
-            "api.default `{}` is not a listed [[model]]",
-            api.default
+            "api.default `{api_default}` is not a listed [[model]]"
         ));
-        return None;
-    };
-    let fast = api.fast;
-    let context = resolved.iter().map(|model| model.context).min()?;
-    Some(Api {
-        url: api.url,
-        models: resolved,
-        default,
-        fast,
-        context,
-    })
+    }
+    built
 }
 
 fn tokens(model: &str, key: &str, text: &str, problems: &mut Vec<String>) -> Option<Tokens> {
