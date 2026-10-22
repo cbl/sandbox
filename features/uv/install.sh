@@ -7,7 +7,7 @@ case "$(uname -m)" in
   aarch64) asset="uv-aarch64-unknown-linux-gnu"; sha256="0e9a3499b0587d449c9ff684c0160da607826e4af1cee220bc87f378702d3e08" ;;
   *) echo "no uv build for $(uname -m)" >&2; exit 1 ;;
 esac
-curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors -o /tmp/uv.tar.gz \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 8 --retry-all-errors -o /tmp/uv.tar.gz \
   "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${asset}.tar.gz"
 echo "${sha256}  /tmp/uv.tar.gz" | sha256sum -c -
 tar -xzf /tmp/uv.tar.gz -C /usr/local/bin --strip-components 1 "${asset}/uv" "${asset}/uvx"

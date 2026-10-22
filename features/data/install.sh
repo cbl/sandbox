@@ -19,7 +19,7 @@ case "$(uname -m)" in
   *) echo "no uv or duckdb build for $(uname -m)" >&2; exit 1 ;;
 esac
 
-curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors -o /tmp/uv.tar.gz \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 8 --retry-all-errors -o /tmp/uv.tar.gz \
   "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${uv_asset}.tar.gz"
 echo "${uv_sha256}  /tmp/uv.tar.gz" | sha256sum -c -
 mkdir -p /opt/sandbox/analysis-tools
@@ -37,7 +37,7 @@ UV_PYTHON_INSTALL_DIR=/opt/sandbox/python "$uv" venv --python "${PYTHON_VERSION}
 printf '#!/bin/sh\nexec /opt/sandbox/analysis/bin/python "$@"\n' > /usr/local/bin/analysis-python
 chmod 0755 /usr/local/bin/analysis-python
 
-curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors -o /tmp/duckdb.gz \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 8 --retry-all-errors -o /tmp/duckdb.gz \
   "https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/${duckdb_asset}"
 echo "${duckdb_sha256}  /tmp/duckdb.gz" | sha256sum -c -
 gunzip -c /tmp/duckdb.gz > /usr/local/bin/duckdb

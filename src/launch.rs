@@ -41,6 +41,9 @@ pub struct Launch {
     /// The UID and GID that own the project folder, so what the agent writes
     /// belongs to them.
     pub owner: (u32, u32),
+    /// The host user's other groups, so a folder they may write through a
+    /// group stays writable. Under rootless Docker they cannot be passed.
+    pub groups: Vec<u32>,
     /// The folder with the managed files and an empty file to cover `.git`
     /// files with.
     pub managed: PathBuf,
@@ -90,27 +93,7 @@ impl Launch {
         if let Some(memory) = project.container.memory {
             flags(&mut args, &["--memory", &memory.bytes().to_string()]);
         }
-        let (uid, gid) = self.owner;
-        match self.engine {
-            Engine::Docker => flags(&mut args, &["--user", &format!("{uid}:{gid}")]),
-            // Only the container's root is the host user. These let it write
-            // what the image and the volumes hold; in the user namespace they
-            // grant nothing the host user lacks.
-            Engine::RootlessDocker => flags(
-                &mut args,
-                &[
-                    "--user",
-                    "0:0",
-                    "--cap-add",
-                    "CHOWN",
-                    "--cap-add",
-                    "DAC_OVERRIDE",
-                    "--cap-add",
-                    "FOWNER",
-                ],
-            ),
-            Engine::Podman => flags(&mut args, &["--userns", "keep-id"]),
-        }
+        self.user(&mut args);
         let volume = volume_name(&project.root);
         flags(
             &mut args,
@@ -179,6 +162,36 @@ impl Launch {
 }
 
 impl Launch {
+    /// Who the container runs as, so what it writes belongs to the owner.
+    fn user(&self, args: &mut Vec<OsString>) {
+        let (uid, gid) = self.owner;
+        match self.engine {
+            Engine::Docker => {
+                flags(args, &["--user", &format!("{uid}:{gid}")]);
+                for group in self.groups.iter().filter(|&&group| group != gid) {
+                    flags(args, &["--group-add", &group.to_string()]);
+                }
+            }
+            // Only the container's root is the host user. These let it write
+            // what the image and the volumes hold; in the user namespace they
+            // grant nothing the host user lacks.
+            Engine::RootlessDocker => flags(
+                args,
+                &[
+                    "--user",
+                    "0:0",
+                    "--cap-add",
+                    "CHOWN",
+                    "--cap-add",
+                    "DAC_OVERRIDE",
+                    "--cap-add",
+                    "FOWNER",
+                ],
+            ),
+            Engine::Podman => flags(args, &["--userns", "keep-id"]),
+        }
+    }
+
     /// The managed files, and the plugin when the Features have language
     /// servers.
     fn managed_files(&self, args: &mut Vec<OsString>, project: &Project) {
@@ -220,8 +233,63 @@ pub fn run(project: &Project, safe: bool, command: Vec<String>) -> Result<ExitSt
         Some(_) => Some(std::env::var_os(KEY_VARIABLE).ok_or(LaunchError::KeyMissing)?),
         None => None,
     };
+    start(project, safe, command, key)
+}
+
+/// Checks, in the container, that each mount can be used as its file says,
+/// and prints what it found and the likely cause of a failure. Needs no key.
+///
+/// # Errors
+///
+/// As [`run`], except that the key is never required.
+pub fn doctor(project: &Project) -> Result<ExitStatus, LaunchError> {
+    let engine = Engine::detect().map_err(LaunchError::Engine)?;
+    println!("sandbox {}", env!("CARGO_PKG_VERSION"));
+    println!("engine: {engine:?}");
+    println!("on the host:");
+    let id = Command::new("id")
+        .output()
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .unwrap_or_default();
+    println!("  id: {id}");
+    let mut command = vec![
+        "sh".to_owned(),
+        "-c".to_owned(),
+        DOCTOR.to_owned(),
+        "doctor".to_owned(),
+        format!("{engine:?}"),
+    ];
+    for mount in &project.mounts {
+        let fs = crate::disk::filesystem(&mount.host).unwrap_or_else(|| "unknown".to_owned());
+        let listed = Command::new("ls")
+            .arg("-lnd")
+            .arg(&mount.host)
+            .output()
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+            .unwrap_or_default();
+        println!("  {} on {fs}: {listed}", mount.host.display());
+        let access = match mount.access {
+            Access::ReadWrite => "rw",
+            Access::ReadOnly => "ro",
+        };
+        command.extend([mount.target.as_str().to_owned(), access.to_owned(), fs]);
+    }
+    start(project, true, command, std::env::var_os(KEY_VARIABLE))
+}
+
+const DOCTOR: &str = include_str!("../templates/doctor.sh");
+
+fn start(
+    project: &Project,
+    safe: bool,
+    command: Vec<String>,
+    key: Option<OsString>,
+) -> Result<ExitStatus, LaunchError> {
     let image = Image::new(&project.container).ensure()?;
     let engine = Engine::detect().map_err(LaunchError::Engine)?;
+    if engine == Engine::RootlessDocker {
+        warn_network_mounts(project);
+    }
     let meta = std::fs::metadata(&project.root).map_err(|source| LaunchError::Owner {
         path: project.root.clone(),
         source,
@@ -251,6 +319,7 @@ pub fn run(project: &Project, safe: bool, command: Vec<String>) -> Result<ExitSt
         image,
         engine,
         owner: (meta.uid(), meta.gid()),
+        groups: host_groups(),
         managed: folder.path().to_owned(),
         terminal: std::io::IsTerminal::is_terminal(&std::io::stdin()),
         command,
@@ -261,6 +330,41 @@ pub fn run(project: &Project, safe: bool, command: Vec<String>) -> Result<ExitSt
         engine_command.env(KEY_INSIDE, key);
     }
     engine_command.status().map_err(LaunchError::Start)
+}
+
+/// The current user's groups, from `id -G`; none if it cannot say.
+fn host_groups() -> Vec<u32> {
+    Command::new("id")
+        .arg("-G")
+        .output()
+        .map(|out| {
+            String::from_utf8_lossy(&out.stdout)
+                .split_whitespace()
+                .filter_map(|group| group.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Says so before the start when a writable mount is on a network
+/// filesystem: the agent's writes there are refused, with no clue why.
+fn warn_network_mounts(project: &Project) {
+    for mount in &project.mounts {
+        if mount.access != Access::ReadWrite {
+            continue;
+        }
+        let Some(kind) = crate::disk::filesystem(&mount.host) else {
+            continue;
+        };
+        if crate::disk::is_network(&kind) {
+            eprintln!(
+                "warning: {} is on {kind}, a network filesystem. Under rootless Docker \
+                 the agent likely cannot write there. Work in a copy on a local disk, \
+                 such as /tmp/$USER, or use Docker or Podman.",
+                mount.host.display()
+            );
+        }
+    }
 }
 
 /// `sandbox-<folder name>-<hash of its path>`: readable, and two projects

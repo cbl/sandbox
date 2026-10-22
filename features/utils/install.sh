@@ -17,7 +17,7 @@ case "$(uname -m)" in
   aarch64) asset="app-aarch64-unknown-linux-gnu.zip"; sha256="b39cfbc58da4b869a88b8a4bc57bd5deb0d24541e704cf7c257da7b53ec81c8f" ;;
   *) echo "no ast-grep build for $(uname -m)" >&2; exit 1 ;;
 esac
-curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors -o /tmp/ast-grep.zip \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 8 --retry-all-errors -o /tmp/ast-grep.zip \
   "https://github.com/ast-grep/ast-grep/releases/download/${AST_GREP_VERSION}/${asset}"
 echo "${sha256}  /tmp/ast-grep.zip" | sha256sum -c -
 unzip -o -q /tmp/ast-grep.zip ast-grep -d /usr/local/bin

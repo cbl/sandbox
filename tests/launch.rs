@@ -32,6 +32,7 @@ fn args(project: &Project, engine: Engine) -> Vec<String> {
         image: "sandbox:test".to_owned(),
         engine,
         owner: (1000, 1000),
+        groups: vec![1000, 2000],
         managed: "/tmp/managed".into(),
         terminal: true,
         command: vec!["claude".to_owned()],
@@ -112,7 +113,13 @@ fn runs_as_the_owner_without_privileges() {
     assert!(has_pair(&docker, "--user", "1000:1000"));
     assert!(has_pair(&docker, "--cap-drop", "ALL"));
     assert!(has_pair(&docker, "--memory", &(4u64 << 30).to_string()));
+    assert!(has_pair(&docker, "--group-add", "2000"));
+    assert!(
+        !has_pair(&docker, "--group-add", "1000"),
+        "the primary group"
+    );
     let rootless = args(&project, Engine::RootlessDocker);
+    assert!(!rootless.iter().any(|arg| arg == "--group-add"));
     assert!(has_pair(&rootless, "--user", "0:0"));
     assert!(has_pair(&rootless, "--cap-add", "DAC_OVERRIDE"));
     assert!(!has_pair(&docker, "--cap-add", "DAC_OVERRIDE"));

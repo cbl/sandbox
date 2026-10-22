@@ -10,7 +10,7 @@ case "$(uname -m)" in
   aarch64) asset="rust-analyzer-aarch64-unknown-linux-gnu.gz"; sha256="3d32c50aebf9288c2fd11b559813441bdff2aa57fbbb7177ad0ffe5ac4e9ad3d" ;;
   *) echo "no rust-analyzer build for $(uname -m)" >&2; exit 1 ;;
 esac
-curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors -o /tmp/rust-analyzer.gz \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 8 --retry-all-errors -o /tmp/rust-analyzer.gz \
   "https://github.com/rust-lang/rust-analyzer/releases/download/${VERSION}/${asset}"
 echo "${sha256}  /tmp/rust-analyzer.gz" | sha256sum -c -
 gunzip -c /tmp/rust-analyzer.gz > /usr/local/bin/rust-analyzer

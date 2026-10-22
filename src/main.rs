@@ -26,6 +26,9 @@ enum Commands {
     },
     /// Writes a starter `sandbox.toml` in this folder.
     Init,
+    /// Checks that the container can use each mount as `sandbox.toml` says,
+    /// and says why not.
+    Doctor,
     /// Builds the project's image, unless it is built already.
     Build,
     /// Asks the model endpoint what it supports, with the key in `SANDBOX_API_KEY`.
@@ -75,6 +78,14 @@ fn main() -> anyhow::Result<ExitCode> {
         Some(Commands::Init) => return init(&here, &home),
         // `api` works outside a project when given a url.
         Some(Commands::Api { command }) => return api(command, project().ok().as_ref()),
+        Some(Commands::Doctor) => {
+            let status = sandbox::doctor(&project()?)?;
+            return Ok(if status.success() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            });
+        }
         Some(Commands::Build) => {
             println!("{}", Image::new(&project()?.container).ensure()?);
             return Ok(ExitCode::SUCCESS);

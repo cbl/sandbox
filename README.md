@@ -12,7 +12,7 @@ This puts `sandbox` in `~/.local/bin`, checked against the release's checksum. B
 
 You need:
 
-- Docker. Rootless Docker and Podman (as `docker`) are meant to work but not tested yet.
+- Docker. Rootless Docker and Podman (as `docker`) are meant to work but not tested yet. Under rootless Docker, keep the project on a local disk: a home folder on NFS or another network filesystem cannot be written from the container, and sandbox warns at start when a mount is on one. If the agent cannot write somewhere, run `sandbox doctor` and send its report.
 - A model endpoint that speaks the Anthropic Messages API, and its key in your shell:
   ```bash
   export SANDBOX_API_KEY=...
@@ -76,6 +76,7 @@ sandbox claude         # Claude Code; arguments after it are Claude Code's
 sandbox                # a shell in the container
 sandbox --safe claude  # with permission prompts
 sandbox build          # build the image only
+sandbox doctor         # check every mount can be used, and say why not
 ```
 
 The first start builds the image, which takes a few minutes; later starts are immediate. It rebuilds only when `[container]` changes.

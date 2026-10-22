@@ -9,7 +9,7 @@ case "$(uname -m)" in
   aarch64) asset="rtk-aarch64-unknown-linux-gnu.tar.gz"; sha256="8d6d1aad9e69b42481eda7039507d1f7ee93698f87713cecd873d287c1931632" ;;
   *) echo "no rtk build for $(uname -m)" >&2; exit 1 ;;
 esac
-curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors -o /tmp/rtk.tar.gz \
+curl --proto '=https' --tlsv1.2 -fsSL --retry 8 --retry-all-errors -o /tmp/rtk.tar.gz \
   "https://github.com/rtk-ai/rtk/releases/download/v${RTK_VERSION}/${asset}"
 echo "${sha256}  /tmp/rtk.tar.gz" | sha256sum -c -
 tar -xzf /tmp/rtk.tar.gz -C /usr/local/bin rtk
