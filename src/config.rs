@@ -281,6 +281,8 @@ impl RawMount {
             io::ErrorKind::NotFound => at("does not exist".to_owned()),
             _ => at(format!("cannot be resolved: {err}")),
         })?;
+        // Resolved too, or a linked home would pass.
+        let home = home.canonicalize().unwrap_or_else(|_| home.to_owned());
         if host == Path::new("/") || host == home {
             return Err(at(
                 "the root and the home folder are never mounted".to_owned()
