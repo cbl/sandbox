@@ -8,16 +8,57 @@ Runs Claude Code in a container on your project: it sees only the folders you li
 curl -fsSL https://raw.githubusercontent.com/cbl/sandbox/main/install.sh | bash
 ```
 
-This puts `sandbox` in `~/.local/bin`, checked against the release's checksum. Builds are for Linux (x86_64, arm64). Elsewhere, or from source: `cargo install --git https://github.com/cbl/sandbox`.
+This puts `sandbox` in `~/.local/bin`, checked against the release's checksum. Builds are for Linux and macOS (x86_64, arm64). Elsewhere, or from source: `cargo install --git https://github.com/cbl/sandbox`.
 
 You need:
 
-- Docker. Rootless Docker and Podman (as `docker`) are meant to work but not tested yet. Under rootless Docker, keep the project on a local disk: a home folder on NFS or another network filesystem cannot be written from the container, and sandbox warns at start when a mount is on one. If the agent cannot write somewhere, run `sandbox doctor` and send its report.
-- A model endpoint that speaks the Anthropic Messages API, and its key in your shell:
+- Docker or Podman (as `docker`); rootless Docker is meant to work but not tested yet. Under rootless Docker, keep the project on a local disk: a folder on NFS or another network filesystem cannot be written from the container, and sandbox warns at start when a mount is on one. If the agent cannot write somewhere, run `sandbox doctor` and send its report.
+- On macOS: Docker Desktop, OrbStack, or Colima. Keep projects in your home folder: the engine's VM sees only the folders it shares, and Colima shares just the home folder unless told more. On Apple Silicon the image is built for arm64; no emulation.
+- A model endpoint that speaks the Anthropic Messages API.
+
+## Your models
+
+Once per user, in `~/.config/sandbox/config.toml`: the providers you reach, with their keys, and the models on them.
+
+```toml
+default = "deepseek-v4.1-flash-at-hzdr"   # the model sessions start with
+fast = "deepseek-v4.1-flash-at-hzdr"      # titles and summaries; the default if left out
+
+[providers.blablador]
+url = "https://api.blablador.fz-juelich.de"
+key = "..."
+
+[providers.openrouter]
+url = "https://openrouter.ai/api"
+key = "..."
+
+[[model]]
+id = "deepseek-v4.1-flash-at-hzdr"
+provider = "blablador"
+label = "DeepSeek V4.1 Flash"
+context = "1m"
+
+[[model]]
+id = "moonshotai/kimi-k3"
+provider = "openrouter"
+context = "256k"
+output = "8k"                             # optional
+```
+
+```bash
+chmod 600 ~/.config/sandbox/config.toml   # required while it holds a key
+```
+
+- `/model` offers the models on the session's provider, nothing else. One session reaches one provider for now; `sandbox claude --model <id>` starts on another.
+- The session assumes the smallest `context` of the models it offers.
+- A provider without `key` uses `SANDBOX_API_KEY` from your shell. Until v0.3 the key is passed into the container.
+- Check your providers before the first start:
   ```bash
-  export SANDBOX_API_KEY=...
+  sandbox api models     # what each provider offers
+  sandbox api test       # which formats work, and whether the default model calls tools
+  sandbox api speed      # first token and tokens per second, for every model
   ```
-  The key is never written to a file. Until v0.2 it is passed into the container.
+  Each takes `--model`, and `--url` for an endpoint not configured, its key then in `SANDBOX_API_KEY`.
 
 ## Set up a project
 
@@ -42,37 +83,16 @@ read-only = true
 image = "python:3.12-slim-bookworm"   # any Debian or Ubuntu image
 features = ["uv", "utils", "rtk", "lsp-python"]
 memory = "4g"
-
-[api]
-url = "https://api.example.de"
-default = "big-model"
-fast = "small-model"         # titles and summaries; the default if left out
-
-[[model]]
-id = "big-model"
-label = "Big"
-context = "256k"
-
-[[model]]
-id = "other-model"
-context = "128k"
-output = "8k"                # optional
 ```
 
-- `[[mount]]`: `path` is relative to `sandbox.toml`, or `~/...`. It appears at `/workspace/<path>`, or where `at` says. `.git` inside it is hidden.
-- `[[model]]`: the models `/model` offers, nothing else. The session assumes the smallest `context` listed.
-- Check your endpoint before the first start:
-  ```bash
-  sandbox api models     # what it offers
-  sandbox api test       # which formats work, and whether the model calls tools
-  sandbox api speed      # first token and tokens per second, per model
-  ```
-  Each takes `--url` and `--model`, so they also work before there is a `sandbox.toml`.
+- `[[mount]]`: `path` is relative to `sandbox.toml`, or `~/...`. It appears at `/workspace/<path>`, or where `at` says; `path = "."` makes the project itself `/workspace`. `.git` inside it is hidden, and `sandbox.toml`, `CLAUDE.md`, and `.claude/` stay read-only.
+- A team that shares one endpoint can put it in the project instead, as `[api]` with `url`, `default`, and `fast`, and its `[[model]]` list without `provider`. It then wins over everyone's personal config. Its key comes from `SANDBOX_API_KEY`; a project's file never holds one.
 
 ## Run
 
 ```bash
 sandbox claude         # Claude Code; arguments after it are Claude Code's
+sandbox claude --model moonshotai/kimi-k3   # start with another model
 sandbox                # a shell in the container
 sandbox --safe claude  # with permission prompts
 sandbox build          # build the image only

@@ -5,16 +5,18 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 
 mod api;
+mod personal;
 
 pub use api::{Api, Model, Tokens};
+pub use personal::{Personal, Provider, Selection};
 
 use crate::feature::Feature;
 use crate::image::HOME;
 
-/// The file that makes a folder a project.
 /// What `sandbox init` writes: a container, and the rest as examples.
 pub const STARTER: &str = include_str!("../templates/sandbox.toml");
 
+/// The file that makes a folder a project.
 pub const FILE_NAME: &str = "sandbox.toml";
 
 /// Where a mount goes when `at` is not given: `/workspace/<folder name>`.
@@ -177,11 +179,14 @@ impl Project {
     /// When no folder has the file, it cannot be read or parsed, or what it
     /// says is wrong; every problem in the file is reported at once.
     pub fn find(start: &Path, home: &Path) -> Result<Self, ConfigError> {
+        // Resolved as the mounts are, so they compare: on macOS `/tmp` and
+        // the temporary folders are links into `/private`.
+        let start = start.canonicalize().unwrap_or_else(|_| start.to_owned());
         let root = start
             .ancestors()
             .find(|folder| folder.join(FILE_NAME).is_file())
             .ok_or_else(|| ConfigError::NotFound {
-                start: start.to_owned(),
+                start: start.clone(),
             })?;
         Self::read(root, home)
     }
@@ -204,7 +209,7 @@ impl Project {
                 Err(problem) => problems.push(problem),
             }
         }
-        check_targets(&mounts, &mut problems);
+        check_targets(root, &mounts, &mut problems);
         let container = raw.container.resolve(&mut problems);
         let api = api::resolve(raw.api, raw.model, &mut problems);
         if !problems.is_empty() {
@@ -219,12 +224,12 @@ impl Project {
     }
 }
 
-fn check_targets(mounts: &[Mount], problems: &mut Vec<String>) {
+fn check_targets(root: &Path, mounts: &[Mount], problems: &mut Vec<String>) {
     let mut seen: Vec<&ContainerPath> = Vec::new();
     for mount in mounts {
-        if mount.target.as_str() == WORKSPACE {
+        if mount.target.as_str() == WORKSPACE && mount.host != root {
             problems.push(format!(
-                "mount `{}`: {WORKSPACE} itself is sandbox's; mount into a folder in it",
+                "mount `{}`: only the project itself (`.`) can be {WORKSPACE}",
                 mount.host.display()
             ));
         }
@@ -287,6 +292,8 @@ impl RawMount {
         }
         let target = match &self.at {
             Some(text) => ContainerPath::parse(text).map_err(at)?,
+            // The project itself is the workspace, where the agent starts.
+            None if host == root => ContainerPath::parse(WORKSPACE).map_err(at)?,
             None => default_target(&host)
                 .ok_or_else(|| at("has no folder name; give `at`".to_owned()))?,
         };

@@ -12,6 +12,8 @@ VERSION="${SANDBOX_VERSION:-latest}"
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) target="x86_64-unknown-linux-musl" ;;
   Linux-aarch64 | Linux-arm64) target="aarch64-unknown-linux-musl" ;;
+  Darwin-x86_64) target="x86_64-apple-darwin" ;;
+  Darwin-arm64) target="aarch64-apple-darwin" ;;
   *) echo "no sandbox build for $(uname -s) $(uname -m); try cargo install --git https://github.com/cbl/sandbox" >&2; exit 1 ;;
 esac
 
@@ -43,8 +45,17 @@ mkdir -p "$DIR"
 install -m 0755 "$tmp/sandbox" "$DIR/sandbox"
 echo "installed $("$DIR/sandbox" --version) to $DIR/sandbox"
 
+case "${SHELL##*/}" in
+  zsh) rc="~/.zshrc" ;;
+  *) rc="~/.bashrc" ;;
+esac
 case ":$PATH:" in
   *":$DIR:"*) ;;
-  *) echo "add $DIR to your PATH, for example: echo 'export PATH=\"$DIR:\$PATH\"' >> ~/.bashrc" ;;
+  *) echo "add $DIR to your PATH, for example: echo 'export PATH=\"$DIR:\$PATH\"' >> $rc" ;;
 esac
-command -v docker >/dev/null || echo "sandbox needs Docker or Podman (as docker); none found"
+if ! command -v docker >/dev/null; then
+  case "$(uname -s)" in
+    Darwin) echo "sandbox needs Docker Desktop, OrbStack, or Colima; none found" ;;
+    *) echo "sandbox needs Docker or Podman (as docker); none found" ;;
+  esac
+fi

@@ -249,3 +249,51 @@ fn connects_the_language_servers_through_a_plugin() {
         "{args:?}"
     );
 }
+
+#[test]
+fn the_project_as_workspace_keeps_its_own_files_read_only() {
+    let home = TempDir::new().expect("a temporary folder");
+    let root = home.path().join("demo");
+    fs::create_dir_all(root.join(".claude")).expect("a folder");
+    fs::write(root.join("CLAUDE.md"), "# demo").expect("instructions");
+    fs::write(
+        root.join(FILE_NAME),
+        "[[mount]]\npath = \".\"\n\n[container]\nimage = \"python:3.12-slim\"\n",
+    )
+    .expect("sandbox.toml written");
+    let project = Project::find(&root, home.path()).expect("a valid project");
+    let args = args(&project, Engine::Docker);
+    let root = project.root.display();
+    assert!(
+        has_pair(&args, "--volume", &format!("{root}:/workspace")),
+        "{args:?}"
+    );
+    for name in ["sandbox.toml", "CLAUDE.md", ".claude"] {
+        let spec = format!("{root}/{name}:/workspace/{name}:ro");
+        assert_eq!(
+            args.iter().filter(|arg| **arg == spec).count(),
+            1,
+            "{name} once, read-only: {args:?}"
+        );
+    }
+}
+
+#[test]
+fn a_mount_above_the_project_keeps_sandbox_toml_read_only() {
+    let home = TempDir::new().expect("a temporary folder");
+    let parent = home.path().join("outer");
+    fs::create_dir_all(parent.join("demo")).expect("a folder");
+    let inner = parent.join("demo");
+    fs::write(
+        inner.join(FILE_NAME),
+        "[[mount]]\npath = \"~/outer\"\n\n[container]\nimage = \"python:3.12-slim\"\n",
+    )
+    .expect("sandbox.toml written");
+    let project = Project::find(&inner, home.path()).expect("a valid project");
+    let args = args(&project, Engine::Docker);
+    let spec = format!(
+        "{}/sandbox.toml:/workspace/outer/demo/sandbox.toml:ro",
+        project.root.display()
+    );
+    assert!(args.contains(&spec), "{args:?}");
+}

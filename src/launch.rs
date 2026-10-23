@@ -22,10 +22,8 @@ use sha2::{Digest, Sha256};
 use crate::config::{Access, Project};
 use crate::engine::{Engine, PROGRAM};
 use crate::image::{HOME, Image, ImageError};
+use crate::key::{KEY_VARIABLE, Key};
 use crate::managed;
-
-/// The variable the key is read from on the host.
-pub const KEY_VARIABLE: &str = "SANDBOX_API_KEY";
 
 /// The variable Claude Code reads it from: sent as `Authorization: Bearer`.
 const KEY_INSIDE: &str = "ANTHROPIC_AUTH_TOKEN";
@@ -64,8 +62,11 @@ pub enum LaunchError {
     Owner { path: PathBuf, source: io::Error },
     #[error("cannot write the managed files to {}", path.display())]
     Managed { path: PathBuf, source: io::Error },
-    #[error("sandbox.toml has an [api], but {KEY_VARIABLE} is not set")]
-    KeyMissing,
+    #[error(
+        "no key for {url}: give its provider a `key` in ~/.config/sandbox/config.toml, \
+         or set {KEY_VARIABLE}"
+    )]
+    KeyMissing { url: String },
     #[error("cannot start `{PROGRAM}`")]
     Start(#[source] io::Error),
 }
@@ -120,10 +121,18 @@ impl Launch {
             &["--volume", &format!("{CACHE_VOLUME}:{HOME}/.cache")],
         );
         self.managed_files(&mut args, project);
-        for name in ["CLAUDE.md", ".claude"] {
-            let path = project.root.join(name);
-            if path.exists() {
-                bind(&mut args, &path, &format!("/workspace/{name}"), true);
+        // When the project itself is the workspace, its files are protected
+        // with the mount below.
+        let root_is_workspace = project
+            .mounts
+            .iter()
+            .any(|mount| mount.host == project.root && mount.target.as_str() == "/workspace");
+        if !root_is_workspace {
+            for name in ["CLAUDE.md", ".claude"] {
+                let path = project.root.join(name);
+                if path.exists() {
+                    bind(&mut args, &path, &format!("/workspace/{name}"), true);
+                }
             }
         }
         for mount in &project.mounts {
@@ -135,11 +144,8 @@ impl Launch {
                 mount.access == Access::ReadOnly,
             );
             if mount.access == Access::ReadWrite {
-                for name in ["CLAUDE.md", ".claude"] {
-                    let path = mount.host.join(name);
-                    if path.exists() {
-                        bind(&mut args, &path, &format!("{target}/{name}"), true);
-                    }
+                for (host, inside) in protected(project, mount) {
+                    bind(&mut args, &host, &inside, true);
                 }
             }
             let git = mount.host.join(".git");
@@ -216,6 +222,34 @@ impl Launch {
     }
 }
 
+/// What a writable mount shows that the agent must not change: the
+/// instructions at its top, and the project's own files, `sandbox.toml`
+/// among them, when the mount holds the project. A changed `sandbox.toml`
+/// could mount anything at the next start.
+fn protected(project: &Project, mount: &crate::config::Mount) -> Vec<(PathBuf, String)> {
+    let target = mount.target.as_str();
+    let mut found: Vec<(PathBuf, String)> = Vec::new();
+    let mut add = |host: PathBuf, inside: String| {
+        if host.exists() && !found.iter().any(|(_, seen)| *seen == inside) {
+            found.push((host, inside));
+        }
+    };
+    for name in ["CLAUDE.md", ".claude"] {
+        add(mount.host.join(name), format!("{target}/{name}"));
+    }
+    if let Ok(within) = project.root.strip_prefix(&mount.host) {
+        let inside = if within.as_os_str().is_empty() {
+            target.to_owned()
+        } else {
+            format!("{target}/{}", within.display())
+        };
+        for name in ["CLAUDE.md", ".claude", crate::config::FILE_NAME] {
+            add(project.root.join(name), format!("{inside}/{name}"));
+        }
+    }
+    found
+}
+
 fn flags(args: &mut Vec<OsString>, parts: &[&str]) {
     args.extend(parts.iter().map(OsString::from));
 }
@@ -232,12 +266,20 @@ fn bind(args: &mut Vec<OsString>, host: &Path, target: &str, read_only: bool) {
 /// # Errors
 ///
 /// When the image cannot be built, the engine does not answer, the key is
-/// missing for a project with an `[api]`, or the engine cannot be started.
-pub fn run(project: &Project, safe: bool, command: Vec<String>) -> Result<ExitStatus, LaunchError> {
-    let key = match &project.api {
-        Some(_) => Some(std::env::var_os(KEY_VARIABLE).ok_or(LaunchError::KeyMissing)?),
-        None => None,
-    };
+/// missing for a project with an endpoint, or the engine cannot be started.
+pub fn run(
+    project: &Project,
+    safe: bool,
+    command: Vec<String>,
+    key: Option<Key>,
+) -> Result<ExitStatus, LaunchError> {
+    if let Some(api) = &project.api
+        && key.is_none()
+    {
+        return Err(LaunchError::KeyMissing {
+            url: api.url.clone(),
+        });
+    }
     start(project, safe, command, key)
 }
 
@@ -284,7 +326,7 @@ pub fn doctor(project: &Project) -> Result<ExitStatus, LaunchError> {
         };
         command.extend([mount.target.as_str().to_owned(), access.to_owned(), fs]);
     }
-    start(project, true, command, std::env::var_os(KEY_VARIABLE))
+    start(project, true, command, None)
 }
 
 const DOCTOR: &str = include_str!("../templates/doctor.sh");
@@ -293,7 +335,7 @@ fn start(
     project: &Project,
     safe: bool,
     command: Vec<String>,
-    key: Option<OsString>,
+    key: Option<Key>,
 ) -> Result<ExitStatus, LaunchError> {
     let image = Image::new(&project.container).ensure()?;
     let engine = Engine::detect().map_err(LaunchError::Engine)?;
@@ -304,10 +346,7 @@ fn start(
         path: project.root.clone(),
         source,
     })?;
-    let folder = tempfile::tempdir().map_err(|source| LaunchError::Managed {
-        path: std::env::temp_dir(),
-        source,
-    })?;
+    let folder = managed_folder()?;
     let write = |name: &str, text: &str| {
         let path = folder.path().join(name);
         std::fs::write(&path, text).map_err(|source| LaunchError::Managed { path, source })
@@ -337,13 +376,39 @@ fn start(
     let mut engine_command = Command::new(PROGRAM);
     engine_command.args(launch.args(project));
     if let Some(key) = key {
-        engine_command.env(KEY_INSIDE, key);
+        engine_command.env(KEY_INSIDE, key.expose());
     }
     engine_command.status().map_err(LaunchError::Start)
 }
 
-/// The current user's groups, from `id -G`; none if it cannot say.
+/// A new folder for the managed files. On macOS in the user's caches: the
+/// engine's VM sees only the folders it shares, and Colima, for one, shares
+/// the home folder but not the system's temporary one. A folder it does not
+/// share would be mounted empty.
+fn managed_folder() -> Result<tempfile::TempDir, LaunchError> {
+    let home = std::env::var_os("HOME").filter(|_| cfg!(target_os = "macos"));
+    let parent = home.map_or_else(std::env::temp_dir, |home| {
+        PathBuf::from(home).join("Library/Caches/sandbox")
+    });
+    std::fs::create_dir_all(&parent)
+        .and_then(|()| {
+            tempfile::Builder::new()
+                .prefix("sandbox-")
+                .tempdir_in(&parent)
+        })
+        .map_err(|source| LaunchError::Managed {
+            path: parent,
+            source,
+        })
+}
+
+/// The current user's groups, from `id -G`; none if it cannot say. None on
+/// macOS: the engine's VM shares files as the user, whoever writes, and the
+/// host's groups mean nothing there.
 fn host_groups() -> Vec<u32> {
+    if cfg!(target_os = "macos") {
+        return Vec::new();
+    }
     Command::new("id")
         .arg("-G")
         .output()

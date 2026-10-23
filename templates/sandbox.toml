@@ -14,8 +14,9 @@ image = "python:3.12-slim-bookworm"   # any Debian or Ubuntu image
 features = ["uv", "utils", "rtk", "lsp-python"]
 memory = "4g"
 
-# The model endpoint; the key comes from SANDBOX_API_KEY in your shell.
-# `sandbox api models --url <url>` lists what it offers.
+# The models come from your ~/.config/sandbox/config.toml. A team that shares
+# one endpoint can set it here instead; the key then comes from
+# SANDBOX_API_KEY, never from this file.
 # [api]
 # url = "https://api.example.de"
 # default = "model-id"

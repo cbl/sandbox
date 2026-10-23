@@ -84,7 +84,7 @@ fn finds_the_file_from_a_folder_inside_the_project() {
     let fixture = Fixture::new(CONTAINER, &["aipd/src"]);
     let project =
         Project::find(&fixture.root.join("aipd/src"), fixture.home.path()).expect("found above");
-    assert_eq!(project.root, fixture.root);
+    assert_eq!(project.root, fixture.root.canonicalize().expect("exists"));
 }
 
 #[test]
@@ -258,4 +258,34 @@ fn the_starter_file_is_a_valid_project() {
     let project = Project::find(&root, home.path()).expect("the starter parses");
     assert!(project.mounts.is_empty());
     assert!(project.api.is_none());
+}
+
+#[test]
+fn the_project_itself_is_the_workspace() {
+    let config = format!("[[mount]]\npath = \".\"\n{CONTAINER}");
+    let project = Fixture::new(&config, &[]).read().expect("a valid project");
+    assert_eq!(project.mounts[0].target.as_str(), "/workspace");
+    assert_eq!(project.mounts[0].access, Access::ReadWrite);
+}
+
+#[test]
+fn a_project_model_names_no_provider() {
+    let config = format!(
+        "{CONTAINER}\n[api]\nurl = \"https://api.example.de\"\ndefault = \"m\"\n\n\
+         [[model]]\nid = \"m\"\nprovider = \"x\"\ncontext = \"8k\"\n"
+    );
+    let problems = Fixture::new(&config, &[]).problems();
+    assert!(problems[0].contains("personal config"), "{problems:?}");
+}
+
+#[test]
+fn a_project_file_never_holds_a_key() {
+    let config = format!(
+        "{CONTAINER}\n[api]\nurl = \"https://api.example.de\"\ndefault = \"m\"\nkey = \"secret\"\n\n\
+         [[model]]\nid = \"m\"\ncontext = \"8k\"\n"
+    );
+    assert!(matches!(
+        Fixture::new(&config, &[]).read(),
+        Err(ConfigError::Parse { .. })
+    ));
 }
