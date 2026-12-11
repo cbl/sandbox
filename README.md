@@ -85,7 +85,7 @@ features = ["uv", "utils", "rtk", "lsp-python"]
 memory = "4g"
 ```
 
-- `[[mount]]`: `path` is relative to `sandbox.toml`, or `~/...`. It appears at `/workspace/<path>`, or where `at` says; `path = "."` makes the project itself `/workspace`. `.git` inside it is hidden, and `sandbox.toml`, `CLAUDE.md`, and `.claude/` stay read-only.
+- `[[mount]]`: `path` is relative to `sandbox.toml`, or `~/...`. It appears at `/workspace/<path>`, or where `at` says; `path = "."` makes the project itself `/workspace`. `sandbox.toml`, `CLAUDE.md`, and `.claude/` inside it stay read-only. `.git` is only mounted when `git` is installed as feature, or hidden otherwise. 
 - A team that shares one endpoint can put it in the project instead, as `[api]` with `url`, `default`, and `fast`, and its `[[model]]` list without `provider`. It then wins over everyone's personal config. Its key comes from `SANDBOX_API_KEY`; a project's file never holds one.
 
 ## Run
@@ -108,8 +108,9 @@ Installed on top of the image, chosen in `features`. The agent is told about exa
 | Feature | What it adds |
 |---|---|
 | `uv` | uv; the project's venv is kept in the cache volume |
-| `utils` | fd, ast-grep, jq, tree, sqlite3 |
+| `utils` | fd, ast-grep, jq, tree, sqlite3, nvim |
 | `data` | Polars, DuckDB, PyArrow, Matplotlib in a Python of their own; the `duckdb` command |
+| `git` | Git
 | `rtk` | shortens what commands print, so fewer tokens are spent |
 | `lsp-python` | basedpyright: errors after each edit of a `.py` file |
 | `lsp-rust` | rust-analyzer |

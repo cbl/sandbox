@@ -3,7 +3,9 @@
 //! What goes in, and why it cannot be widened:
 //! - the project's mounts, each as its file says; a mount's `.git` is covered
 //!   by an empty read-only folder, so no history is read and no hook or
-//!   config is planted that git would later run on the host;
+//!   config is planted that git would later run on the host. A project that
+//!   installs the `git` Feature asks for git to work, so its `.git` stays as
+//!   the mount is instead;
 //! - the project's `CLAUDE.md` and `.claude/`, and those at the top of a
 //!   writable mount, read-only: they apply on the host too;
 //! - the managed files, read-only, from a folder written for this start,
@@ -135,6 +137,7 @@ impl Launch {
                 }
             }
         }
+        let installs_git = project.installs_git();
         for mount in &project.mounts {
             let target = mount.target.as_str();
             bind(
@@ -148,17 +151,19 @@ impl Launch {
                     bind(&mut args, &host, &inside, true);
                 }
             }
-            let git = mount.host.join(".git");
-            if git.is_dir() {
-                let tmpfs = format!("type=tmpfs,destination={target}/.git,tmpfs-mode=0555");
-                flags(&mut args, &["--mount", &tmpfs]);
-            } else if git.exists() {
-                bind(
-                    &mut args,
-                    &self.managed.join("empty"),
-                    &format!("{target}/.git"),
-                    true,
-                );
+            if !installs_git {
+                let git = mount.host.join(".git");
+                if git.is_dir() {
+                    let tmpfs = format!("type=tmpfs,destination={target}/.git,tmpfs-mode=0555");
+                    flags(&mut args, &["--mount", &tmpfs]);
+                } else if git.exists() {
+                    bind(
+                        &mut args,
+                        &self.managed.join("empty"),
+                        &format!("{target}/.git"),
+                        true,
+                    );
+                }
             }
         }
         args.push(OsString::from(&self.image));
