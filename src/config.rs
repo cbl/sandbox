@@ -191,6 +191,16 @@ impl Project {
         Self::read(root, home)
     }
 
+    /// Whether the project installs the `git` Feature, which asks that each
+    /// mount's `.git` stay as the mount is instead of being covered.
+    #[must_use]
+    pub fn installs_git(&self) -> bool {
+        self.container
+            .features
+            .iter()
+            .any(|feature| feature.id == "git")
+    }
+
     fn read(root: &Path, home: &Path) -> Result<Self, ConfigError> {
         let path = root.join(FILE_NAME);
         let text = std::fs::read_to_string(&path).map_err(|source| ConfigError::Read {

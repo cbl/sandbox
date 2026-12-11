@@ -85,7 +85,7 @@ features = ["uv", "utils", "rtk", "lsp-python"]
 memory = "4g"
 ```
 
-- `[[mount]]`: `path` is relative to `sandbox.toml`, or `~/...`. It appears at `/workspace/<path>`, or where `at` says; `path = "."` makes the project itself `/workspace`. `.git` inside it is hidden, and `sandbox.toml`, `CLAUDE.md`, and `.claude/` stay read-only.
+- `[[mount]]`: `path` is relative to `sandbox.toml`, or `~/...`. It appears at `/workspace/<path>`, or where `at` says; `path = "."` makes the project itself `/workspace`. `sandbox.toml`, `CLAUDE.md`, and `.claude/` inside it stay read-only. `.git` is only mounted when `git` is installed as feature, or hidden otherwise. 
 - A team that shares one endpoint can put it in the project instead, as `[api]` with `url`, `default`, and `fast`, and its `[[model]]` list without `provider`. It then wins over everyone's personal config. Its key comes from `SANDBOX_API_KEY`; a project's file never holds one.
 
 ## Run

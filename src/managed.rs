@@ -12,6 +12,13 @@ use crate::feature::{self, Feature};
 
 const TEMPLATE: &str = include_str!("../templates/CLAUDE.md");
 
+/// The template's line about version control, and what replaces it when the
+/// project installs the `git` Feature.
+const VERSION_CONTROL: &str =
+    "Version control happens outside: the repository's history is hidden, and you do not commit.";
+const VERSION_CONTROL_GIT: &str =
+    "Version control is available: the repository's `.git` is there to read, diff, and commit.";
+
 /// Where Claude Code looks for both, inside the container.
 pub(crate) const FOLDER: &str = "/etc/claude-code";
 
@@ -51,7 +58,13 @@ pub fn instructions(project: &Project) -> String {
             }
         }
     }
+    let version_control = if project.installs_git() {
+        VERSION_CONTROL_GIT
+    } else {
+        VERSION_CONTROL
+    };
     TEMPLATE
+        .replace(VERSION_CONTROL, version_control)
         .replace("{{mounts}}", mounts.trim_end())
         .replace("{{tools}}", tools.trim_end())
 }
