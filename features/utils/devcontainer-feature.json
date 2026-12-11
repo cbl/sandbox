@@ -5,7 +5,7 @@
   "description": "Small tools that let you do more in one command.",
   "customizations": {
     "sandbox": {
-      "commands": ["ast-grep", "fd", "jq", "tree", "file", "patch", "sqlite3", "xz"]
+      "commands": ["ast-grep", "fd", "jq", "tree", "file", "patch", "sqlite3", "xz", "nvim"]
     }
   }
 }

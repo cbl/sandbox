@@ -1,0 +1,11 @@
+{
+  "id": "git",
+  "version": "1.0.0",
+  "name": "Git",
+  "description": "The version control system: history, diffs, and branches.",
+  "customizations": {
+    "sandbox": {
+      "commands": ["git"]
+    }
+  }
+}

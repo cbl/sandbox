@@ -108,8 +108,9 @@ Installed on top of the image, chosen in `features`. The agent is told about exa
 | Feature | What it adds |
 |---|---|
 | `uv` | uv; the project's venv is kept in the cache volume |
-| `utils` | fd, ast-grep, jq, tree, sqlite3 |
+| `utils` | fd, ast-grep, jq, tree, sqlite3, nvim |
 | `data` | Polars, DuckDB, PyArrow, Matplotlib in a Python of their own; the `duckdb` command |
+| `git` | Git
 | `rtk` | shortens what commands print, so fewer tokens are spent |
 | `lsp-python` | basedpyright: errors after each edit of a `.py` file |
 | `lsp-rust` | rust-analyzer |
